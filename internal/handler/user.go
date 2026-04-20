@@ -28,7 +28,7 @@ func (h *UserHandler) Create(ctx *ares.Context) error {
 		return api.InternalError(ctx, err.Error())
 	}
 
-	return api.OK(ctx, &api.CreateUserReply{ID: id})
+	return api.OK(ctx, &api.CreateUserResponse{ID: id})
 }
 
 func (h *UserHandler) Get(ctx *ares.Context) error {
@@ -45,7 +45,7 @@ func (h *UserHandler) Get(ctx *ares.Context) error {
 		return api.InternalError(ctx, err.Error())
 	}
 
-	return api.OK(ctx, &api.UserReply{
+	return api.OK(ctx, &api.UserResponse{
 		ID:    user.ID,
 		Name:  user.Name,
 		Email: user.Email,
@@ -62,12 +62,12 @@ func (h *UserHandler) List(ctx *ares.Context) error {
 			return api.InternalError(ctx, err.Error())
 		}
 
-		list := make([]*api.UserReply, len(result.List))
+		list := make([]*api.UserResponse, len(result.List))
 		for i, u := range result.List {
-			list[i] = &api.UserReply{ID: u.ID, Name: u.Name, Email: u.Email}
+			list[i] = &api.UserResponse{ID: u.ID, Name: u.Name, Email: u.Email}
 		}
 
-		return api.OK(ctx, &api.ListUserReply{
+		return api.OK(ctx, &api.ListUserResponse{
 			Total: result.Total,
 			List:  list,
 		})
@@ -78,9 +78,9 @@ func (h *UserHandler) List(ctx *ares.Context) error {
 		return api.InternalError(ctx, err.Error())
 	}
 
-	list := make([]*api.UserReply, len(users))
+	list := make([]*api.UserResponse, len(users))
 	for i, u := range users {
-		list[i] = &api.UserReply{ID: u.ID, Name: u.Name, Email: u.Email}
+		list[i] = &api.UserResponse{ID: u.ID, Name: u.Name, Email: u.Email}
 	}
 
 	return api.OK(ctx, list)
@@ -101,7 +101,7 @@ func (h *UserHandler) Update(ctx *ares.Context) error {
 		return api.InternalError(ctx, err.Error())
 	}
 
-	return api.OK(ctx, &api.MessageReply{Message: "updated"})
+	return api.OK(ctx, &api.MessageResponse{Message: "updated"})
 }
 
 func (h *UserHandler) Delete(ctx *ares.Context) error {
@@ -114,5 +114,5 @@ func (h *UserHandler) Delete(ctx *ares.Context) error {
 		return api.InternalError(ctx, err.Error())
 	}
 
-	return api.OK(ctx, &api.MessageReply{Message: "deleted"})
+	return api.OK(ctx, &api.MessageResponse{Message: "deleted"})
 }

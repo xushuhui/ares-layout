@@ -5,7 +5,7 @@ type CreateUserRequest struct {
 	Email string `json:"email"`
 }
 
-type CreateUserReply struct {
+type CreateUserResponse struct {
 	ID int64 `json:"id"`
 }
 
@@ -14,17 +14,17 @@ type UpdateUserRequest struct {
 	Email string `json:"email"`
 }
 
-type UserReply struct {
+type UserResponse struct {
 	ID    int64  `json:"id"`
 	Name  string `json:"name"`
 	Email string `json:"email"`
 }
 
-type ListUserReply struct {
-	Total int64        `json:"total"`
-	List  []*UserReply `json:"list"`
+type ListUserResponse struct {
+	Total int64           `json:"total"`
+	List  []*UserResponse `json:"list"`
 }
 
-type MessageReply struct {
+type MessageResponse struct {
 	Message string `json:"message"`
 }

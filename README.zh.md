@@ -540,10 +540,31 @@ func (r *UserRepo) FindByID(ctx context.Context, id int64) (*User, error) {
 
 ## 🔗 相关项目
 
-- **[Ares](https://github.com/xushuhui/ares)** - 核心框架
-- **[Ares Contrib](https://github.com/xushuhui/ares-contrib)** - 扩展中间件
+### Ares 生态系统
+
+- **[Ares](https://github.com/xushuhui/ares)** - 轻量级 Go Web 框架（核心）
+- **[Ares Contrib](https://github.com/xushuhui/ares-contrib)** - 扩展中间件集合
+- **[Aresctl](https://github.com/xushuhui/aresctl)** - 开发命令行工具
+
+### 工具与灵感来源
+
 - **[Go-Kratos](https://github.com/go-kratos/kratos)** - 架构灵感来源
 - **[sqlc](https://sqlc.dev/)** - 类型安全的 SQL 生成器
+
+### 使用 Aresctl 快速开始
+
+为本项目生成 OpenAPI 文档：
+
+```bash
+# 安装 aresctl
+go install github.com/xushuhui/aresctl@latest
+
+# 生成 OpenAPI 规范
+aresctl openapi
+
+# 查看生成的规范
+cat openapi.yaml
+```
 
 ## 📝 许可证
 

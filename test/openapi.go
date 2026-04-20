@@ -32,6 +32,7 @@ type PathItem struct {
 
 type Operation struct {
 	Summary     string              `yaml:"summary,omitempty"`
+	Tags        []string            `yaml:"tags,omitempty"`
 	Parameters  []Parameter         `yaml:"parameters,omitempty"`
 	RequestBody *RequestBody        `yaml:"requestBody,omitempty"`
 	Responses   map[string]Response `yaml:"responses"`
@@ -88,6 +89,7 @@ type Route struct {
 	Path    string
 	Handler string
 	Comment string
+	Tag     string
 }
 
 func GenerateOpenAPI(routeDir, apiDir, outputFile string) {
@@ -105,7 +107,7 @@ func GenerateOpenAPI(routeDir, apiDir, outputFile string) {
 	}
 
 	data, _ := yaml.Marshal(openapi)
-	os.WriteFile(outputFile, data, 0644)
+	os.WriteFile(outputFile, data, 0o644)
 }
 
 func parseRoutesFromDir(dir string) []Route {
@@ -167,14 +169,25 @@ func parseRoutes(file string) []Route {
 					}
 
 					comment := ""
+					tag := ""
 					for _, cg := range node.Comments {
 						if cg.End() < exprStmt.Pos() && fset.Position(cg.End()).Line == fset.Position(exprStmt.Pos()).Line-1 {
-							comment = strings.TrimSpace(strings.TrimPrefix(cg.Text(), "//"))
+							text := strings.TrimSpace(strings.TrimPrefix(cg.Text(), "//"))
+							// 解析 @tag 标记
+							if strings.Contains(text, "@tag") {
+								parts := strings.SplitN(text, "@tag", 2)
+								comment = strings.TrimSpace(parts[0])
+								if len(parts) == 2 {
+									tag = strings.TrimSpace(parts[1])
+								}
+							} else {
+								comment = text
+							}
 							break
 						}
 					}
 
-					routes = append(routes, Route{Method: method, Path: path, Handler: handler, Comment: comment})
+					routes = append(routes, Route{Method: method, Path: path, Handler: handler, Comment: comment, Tag: tag})
 				}
 			}
 		}
@@ -349,12 +362,12 @@ func parseSchemas(dir string) map[string]SchemaObject {
 		return nil
 	})
 
+	errorResponseProperties := make(map[string]PropertyDef, 2)
+	errorResponseProperties["code"] = PropertyDef{Type: "integer", Description: "错误码"}
+	errorResponseProperties["message"] = PropertyDef{Type: "string", Description: "错误信息"}
 	schemas["ErrorResponse"] = SchemaObject{
-		Type: "object",
-		Properties: map[string]PropertyDef{
-			"code":    {Type: "integer", Description: "错误码"},
-			"message": {Type: "string", Description: "错误信息"},
-		},
+		Type:       "object",
+		Properties: errorResponseProperties,
 	}
 
 	return schemas
@@ -410,55 +423,92 @@ func buildPaths(routes []Route) map[string]PathItem {
 
 func buildOperation(route Route) *Operation {
 	op := &Operation{
-		Summary: route.Comment,
-		Responses: map[string]Response{
-			"200": {Description: "Success"},
-			"400": {Description: "Bad Request", Content: map[string]MediaTypeObject{
-				"application/json": {Schema: SchemaRef{Ref: "#/components/schemas/ErrorResponse"}},
-			}},
-			"500": {Description: "Internal Error", Content: map[string]MediaTypeObject{
-				"application/json": {Schema: SchemaRef{Ref: "#/components/schemas/ErrorResponse"}},
-			}},
-		},
+		Summary:   route.Comment,
+		Responses: make(map[string]Response, 3),
 	}
+	op.Responses["200"] = Response{Description: "Success"}
+	badRequestContent := make(map[string]MediaTypeObject, 1)
+	badRequestContent["application/json"] = MediaTypeObject{Schema: SchemaRef{Ref: "#/components/schemas/ErrorResponse"}}
+	op.Responses["400"] = Response{Description: "Bad Request", Content: badRequestContent}
+	internalErrorContent := make(map[string]MediaTypeObject, 1)
+	internalErrorContent["application/json"] = MediaTypeObject{Schema: SchemaRef{Ref: "#/components/schemas/ErrorResponse"}}
+	op.Responses["500"] = Response{Description: "Internal Error", Content: internalErrorContent}
 
 	if route.Comment == "" {
 		op.Summary = route.Handler
 	}
 
-	if strings.Contains(route.Path, "{id}") {
-		op.Parameters = []Parameter{{Name: "id", In: "path", Required: true, Schema: Schema{Type: "integer"}}}
+	// 添加tag（仅使用显式指定的tag）
+	if route.Tag != "" {
+		op.Tags = make([]string, 0, 1)
+		op.Tags = append(op.Tags, route.Tag)
+	}
+
+	// 为特定的路由添加 id 查询参数
+	if needsIdQueryParameter(route.Path, route.Handler) {
+		op.Parameters = make([]Parameter, 1)
+		op.Parameters[0] = Parameter{
+			Name:     "id",
+			In:       "query",
+			Required: true,
+			Schema:   Schema{Type: "integer"},
+		}
 	}
 
 	// 根据handler名称推断请求和响应schema
 	requestSchema := inferRequestSchema(route.Handler, route.Method)
 	if requestSchema != "" {
+		requestBodyContent := make(map[string]MediaTypeObject, 1)
+		requestBodyContent["application/json"] = MediaTypeObject{Schema: SchemaRef{Ref: "#/components/schemas/" + requestSchema}}
 		op.RequestBody = &RequestBody{
 			Required: true,
-			Content: map[string]MediaTypeObject{
-				"application/json": {Schema: SchemaRef{Ref: "#/components/schemas/" + requestSchema}},
-			},
+			Content:  requestBodyContent,
 		}
 	}
 
 	responseSchema := inferResponseSchema(route.Handler, route.Method)
 	if responseSchema != "" {
+		successContent := make(map[string]MediaTypeObject, 1)
+		successContent["application/json"] = MediaTypeObject{Schema: SchemaRef{Ref: "#/components/schemas/" + responseSchema}}
 		op.Responses["200"] = Response{
 			Description: "Success",
-			Content: map[string]MediaTypeObject{
-				"application/json": {Schema: SchemaRef{Ref: "#/components/schemas/" + responseSchema}},
-			},
+			Content:     successContent,
 		}
 	}
 
 	// GET请求且是Get*类型的handler，添加404响应
 	if route.Method == "GET" && strings.HasPrefix(route.Handler, "Get") {
-		op.Responses["404"] = Response{Description: "Not Found", Content: map[string]MediaTypeObject{
-			"application/json": {Schema: SchemaRef{Ref: "#/components/schemas/ErrorResponse"}},
-		}}
+		notFoundContent := make(map[string]MediaTypeObject, 1)
+		notFoundContent["application/json"] = MediaTypeObject{Schema: SchemaRef{Ref: "#/components/schemas/ErrorResponse"}}
+		op.Responses["404"] = Response{Description: "Not Found", Content: notFoundContent}
 	}
 
 	return op
+}
+
+// needsIdQueryParameter 判断路由是否需要 id 查询参数
+func needsIdQueryParameter(path, handler string) bool {
+	// 需要查询参数的路由模式
+	needsIdPaths := make([]string, 0, 4)
+	needsIdPaths = append(needsIdPaths, "/help", "/expert", "/help/share", "/expert/share")
+
+	// 需要查询参数的 handler 模式
+	needsIdHandlers := make([]string, 0, 4)
+	needsIdHandlers = append(needsIdHandlers, "GetHelp", "GetExpert", "GetHelpShare", "GetExpertShare")
+
+	for _, p := range needsIdPaths {
+		if path == p {
+			return true
+		}
+	}
+
+	for _, h := range needsIdHandlers {
+		if handler == h {
+			return true
+		}
+	}
+
+	return false
 }
 
 // inferResponseSchema 根据handler名称和方法推断响应schema名称
