@@ -1,6 +1,7 @@
 package test
 
 import (
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -92,9 +93,15 @@ type Route struct {
 	Tag     string
 }
 
-func GenerateOpenAPI(routeDir, apiDir, outputFile string) {
-	routes := parseRoutesFromDir(routeDir)
-	schemas := parseSchemas(apiDir)
+func GenerateOpenAPI(routeDir, apiDir, outputFile string) error {
+	routes, err := parseRoutesFromDir(routeDir)
+	if err != nil {
+		return fmt.Errorf("parse routes from dir %q: %w", routeDir, err)
+	}
+	schemas, err := parseSchemas(apiDir)
+	if err != nil {
+		return fmt.Errorf("parse schemas from dir %q: %w", apiDir, err)
+	}
 
 	openapi := OpenAPI{
 		OpenAPI: "3.0.0",
@@ -106,32 +113,51 @@ func GenerateOpenAPI(routeDir, apiDir, outputFile string) {
 		Components: Components{Schemas: schemas},
 	}
 
-	data, _ := yaml.Marshal(openapi)
-	os.WriteFile(outputFile, data, 0o644)
+	data, err := yaml.Marshal(openapi)
+	if err != nil {
+		return fmt.Errorf("marshal openapi: %w", err)
+	}
+	err = os.WriteFile(outputFile, data, 0o644)
+	if err != nil {
+		return fmt.Errorf("write openapi file %q: %w", outputFile, err)
+	}
+	return nil
 }
 
-func parseRoutesFromDir(dir string) []Route {
-	var routes []Route
+func parseRoutesFromDir(dir string) ([]Route, error) {
+	routes := make([]Route, 0)
 
-	filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
-		if err != nil || !strings.HasSuffix(path, ".go") {
+	err := filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
 			return err
 		}
+		if info.IsDir() || !strings.HasSuffix(path, ".go") {
+			return nil
+		}
 
-		fileRoutes := parseRoutes(path)
+		fileRoutes, err := parseRoutes(path)
+		if err != nil {
+			return err
+		}
 		routes = append(routes, fileRoutes...)
 
 		return nil
 	})
+	if err != nil {
+		return nil, err
+	}
 
-	return routes
+	return routes, nil
 }
 
-func parseRoutes(file string) []Route {
+func parseRoutes(file string) ([]Route, error) {
 	fset := token.NewFileSet()
-	node, _ := parser.ParseFile(fset, file, nil, parser.ParseComments)
+	node, err := parser.ParseFile(fset, file, nil, parser.ParseComments)
+	if err != nil {
+		return nil, err
+	}
 
-	var routes []Route
+	routes := make([]Route, 0)
 
 	for _, decl := range node.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
@@ -192,19 +218,25 @@ func parseRoutes(file string) []Route {
 			}
 		}
 	}
-	return routes
+	return routes, nil
 }
 
-func parseSchemas(dir string) map[string]SchemaObject {
+func parseSchemas(dir string) (map[string]SchemaObject, error) {
 	schemas := make(map[string]SchemaObject)
 
-	filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
-		if err != nil || !strings.HasSuffix(path, ".go") {
+	err := filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
 			return err
+		}
+		if info.IsDir() || !strings.HasSuffix(path, ".go") {
+			return nil
 		}
 
 		fset := token.NewFileSet()
-		node, _ := parser.ParseFile(fset, path, nil, parser.ParseComments)
+		node, err := parser.ParseFile(fset, path, nil, parser.ParseComments)
+		if err != nil {
+			return err
+		}
 
 		// 收集所有注释，按行号映射
 		commentsByLine := make(map[int]string)
@@ -370,7 +402,11 @@ func parseSchemas(dir string) map[string]SchemaObject {
 		Properties: errorResponseProperties,
 	}
 
-	return schemas
+	if err != nil {
+		return nil, err
+	}
+
+	return schemas, nil
 }
 
 func mapGoType(goType string) string {
@@ -399,7 +435,10 @@ func buildPaths(routes []Route) map[string]PathItem {
 	paths := make(map[string]PathItem)
 
 	for _, route := range routes {
-		path := strings.ReplaceAll(route.Path, "{id}", "{id}")
+		path := route.Path
+		if !strings.HasPrefix(path, "/api/") {
+			path = "/api" + path
+		}
 
 		item := paths[path]
 		op := buildOperation(route)
@@ -513,24 +552,29 @@ func needsIdQueryParameter(path, handler string) bool {
 
 // inferResponseSchema 根据handler名称和方法推断响应schema名称
 func inferResponseSchema(handler, method string) string {
-	// 通用规则：handler + "Reply"
-	// 例如：GetHelp -> GetHelpReply, ListExpert -> ListExpertReply, CreateHelp -> CreateHelpReply
-	replyName := handler + "Reply"
-
-	// 对于List类型，尝试两种命名
-	if strings.HasPrefix(handler, "List") {
-		// ListExpertReply
-		return replyName
-	}
-
-	// Get/Create类型直接返回
-	if strings.HasPrefix(handler, "Get") || strings.HasPrefix(handler, "Create") {
-		return replyName
-	}
-
-	// POST/PUT/DELETE方法
-	if method == "POST" || method == "PUT" || method == "DELETE" {
-		return replyName
+	// 映射当前 user handler 的响应类型
+	switch handler {
+	case "Create":
+		return "CreateUserResponse"
+	case "Get":
+		return "UserResponse"
+	case "List":
+		return "ListUserResponse"
+	case "Update", "Delete":
+		return "MessageResponse"
+	default:
+		if strings.HasPrefix(handler, "Get") {
+			return "UserResponse"
+		}
+		if strings.HasPrefix(handler, "List") {
+			return "ListUserResponse"
+		}
+		if method == "POST" {
+			return "CreateUserResponse"
+		}
+		if method == "PUT" || method == "DELETE" {
+			return "MessageResponse"
+		}
 	}
 
 	return ""
@@ -545,19 +589,14 @@ func inferRequestSchema(handler, method string) string {
 
 	// 映射规则：根据 handler 名称推断对应的 Request 类型
 	switch handler {
-	case "LoginPhone":
-		return "LoginPhoneRequest"
-	case "LoginMini":
-		return "LoginMiniRequest"
-	case "SendCode":
-		return "SendCodeRequest"
-	case "AuthorizePhoneMini":
-		return "AuthorizePhoneMiniRequest"
-	case "CreateHelp":
-		return "CreateHelpRequest"
+	case "Create":
+		return "CreateUserRequest"
+	case "Update":
+		return "UpdateUserRequest"
 	default:
-		// 通用规则：handler + "Request"
-		// 例如：ListExpert -> ListExpertRequest, CreateHelp -> CreateHelpRequest
-		return handler + "Request"
+		if method == "POST" {
+			return "CreateUserRequest"
+		}
+		return "UpdateUserRequest"
 	}
 }

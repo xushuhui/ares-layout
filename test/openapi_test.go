@@ -1,11 +1,12 @@
 package test
 
 import (
-	"fmt"
 	"testing"
 )
 
 func TestGenerateOpenAPI(t *testing.T) {
-	GenerateOpenAPI("../internal/server", "../api", "../openapi.yaml")
-	fmt.Println("Generated openapi.yaml")
+	err := GenerateOpenAPI("../internal/server", "../api", "../openapi.yaml")
+	if err != nil {
+		t.Fatalf("generate openapi failed: %v", err)
+	}
 }

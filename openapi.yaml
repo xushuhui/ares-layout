@@ -3,7 +3,7 @@ info:
     title: BBM API
     version: 1.0.0
 paths:
-    /users:
+    /api/users:
         get:
             summary: 获取用户列表
             responses:
@@ -12,7 +12,7 @@ paths:
                     content:
                         application/json:
                             schema:
-                                $ref: '#/components/schemas/ListReply'
+                                $ref: '#/components/schemas/ListUserResponse'
                 "400":
                     description: Bad Request
                     content:
@@ -32,14 +32,14 @@ paths:
                 content:
                     application/json:
                         schema:
-                            $ref: '#/components/schemas/CreateRequest'
+                            $ref: '#/components/schemas/CreateUserRequest'
             responses:
                 "200":
                     description: Success
                     content:
                         application/json:
                             schema:
-                                $ref: '#/components/schemas/CreateReply'
+                                $ref: '#/components/schemas/CreateUserResponse'
                 "400":
                     description: Bad Request
                     content:
@@ -52,7 +52,7 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/ErrorResponse'
-    /users/{id}:
+    /api/users/{id}:
         get:
             summary: 获取用户详情
             responses:
@@ -61,7 +61,7 @@ paths:
                     content:
                         application/json:
                             schema:
-                                $ref: '#/components/schemas/GetReply'
+                                $ref: '#/components/schemas/UserResponse'
                 "400":
                     description: Bad Request
                     content:
@@ -87,14 +87,14 @@ paths:
                 content:
                     application/json:
                         schema:
-                            $ref: '#/components/schemas/UpdateRequest'
+                            $ref: '#/components/schemas/UpdateUserRequest'
             responses:
                 "200":
                     description: Success
                     content:
                         application/json:
                             schema:
-                                $ref: '#/components/schemas/UpdateReply'
+                                $ref: '#/components/schemas/MessageResponse'
                 "400":
                     description: Bad Request
                     content:
@@ -115,7 +115,7 @@ paths:
                     content:
                         application/json:
                             schema:
-                                $ref: '#/components/schemas/DeleteReply'
+                                $ref: '#/components/schemas/MessageResponse'
                 "400":
                     description: Bad Request
                     content:
