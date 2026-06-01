@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"ares-layout/internal/biz"
@@ -55,8 +56,11 @@ func (r *userRepo) Get(ctx context.Context, id int64) (*biz.User, error) {
 		return nil, err
 	}
 
-	data, _ := json.Marshal(u)
-	r.redis.Set(ctx, cacheKey, data, 5*time.Minute)
+	if data, err := json.Marshal(u); err == nil {
+		if err := r.redis.Set(ctx, cacheKey, data, 5*time.Minute).Err(); err != nil {
+			slog.Warn("cache write failed", "key", cacheKey, "err", err)
+		}
+	}
 
 	return &biz.User{ID: u.ID, Name: u.Name, Email: u.Email}, nil
 }
@@ -110,7 +114,11 @@ func (r *userRepo) Update(ctx context.Context, user *biz.User) error {
 	if err != nil {
 		return err
 	}
-	r.redis.Del(ctx, fmt.Sprintf("user:%d", user.ID))
+
+	cacheKey := fmt.Sprintf("user:%d", user.ID)
+	if err := r.redis.Del(ctx, cacheKey).Err(); err != nil {
+		slog.Warn("cache invalidation failed", "key", cacheKey, "err", err)
+	}
 	return nil
 }
 
@@ -119,6 +127,10 @@ func (r *userRepo) Delete(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
-	r.redis.Del(ctx, fmt.Sprintf("user:%d", id))
+
+	cacheKey := fmt.Sprintf("user:%d", id)
+	if err := r.redis.Del(ctx, cacheKey).Err(); err != nil {
+		slog.Warn("cache invalidation failed", "key", cacheKey, "err", err)
+	}
 	return nil
 }

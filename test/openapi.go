@@ -7,6 +7,7 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -315,9 +316,9 @@ func parseSchemas(dir string) (map[string]SchemaObject, error) {
 				jsonTag := ""
 				if field.Tag != nil {
 					tag := strings.Trim(field.Tag.Value, "`")
-					for _, part := range strings.Fields(tag) {
-						if strings.HasPrefix(part, "json:") {
-							jsonTag = strings.Trim(strings.TrimPrefix(part, "json:"), `"`)
+					for part := range strings.FieldsSeq(tag) {
+						if after, ok := strings.CutPrefix(part, "json:"); ok {
+							jsonTag = strings.Trim(after, `"`)
 							jsonTag = strings.Split(jsonTag, ",")[0]
 						}
 					}
@@ -483,15 +484,27 @@ func buildOperation(route Route) *Operation {
 		op.Tags = append(op.Tags, route.Tag)
 	}
 
-	// 为特定的路由添加 id 查询参数
+	// Extract path parameters from route pattern (e.g. {id})
+	for segment := range strings.SplitSeq(route.Path, "/") {
+		if strings.HasPrefix(segment, "{") && strings.HasSuffix(segment, "}") {
+			name := segment[1 : len(segment)-1]
+			op.Parameters = append(op.Parameters, Parameter{
+				Name:     name,
+				In:       "path",
+				Required: true,
+				Schema:   Schema{Type: "integer"},
+			})
+		}
+	}
+
+	// For specific routes, add id as a query parameter
 	if needsIdQueryParameter(route.Path, route.Handler) {
-		op.Parameters = make([]Parameter, 1)
-		op.Parameters[0] = Parameter{
+		op.Parameters = append(op.Parameters, Parameter{
 			Name:     "id",
 			In:       "query",
 			Required: true,
 			Schema:   Schema{Type: "integer"},
-		}
+		})
 	}
 
 	// 根据handler名称推断请求和响应schema
@@ -528,23 +541,14 @@ func buildOperation(route Route) *Operation {
 // needsIdQueryParameter 判断路由是否需要 id 查询参数
 func needsIdQueryParameter(path, handler string) bool {
 	// 需要查询参数的路由模式
-	needsIdPaths := make([]string, 0, 4)
-	needsIdPaths = append(needsIdPaths, "/help", "/expert", "/help/share", "/expert/share")
+	needsIdPaths := []string{"/help", "/expert", "/help/share", "/expert/share"}
+	needsIdHandlers := []string{"GetHelp", "GetExpert", "GetHelpShare", "GetExpertShare"}
 
-	// 需要查询参数的 handler 模式
-	needsIdHandlers := make([]string, 0, 4)
-	needsIdHandlers = append(needsIdHandlers, "GetHelp", "GetExpert", "GetHelpShare", "GetExpertShare")
-
-	for _, p := range needsIdPaths {
-		if path == p {
-			return true
-		}
+	if slices.Contains(needsIdPaths, path) {
+		return true
 	}
-
-	for _, h := range needsIdHandlers {
-		if handler == h {
-			return true
-		}
+	if slices.Contains(needsIdHandlers, handler) {
+		return true
 	}
 
 	return false
@@ -563,12 +567,6 @@ func inferResponseSchema(handler, method string) string {
 	case "Update", "Delete":
 		return "MessageResponse"
 	default:
-		if strings.HasPrefix(handler, "Get") {
-			return "UserResponse"
-		}
-		if strings.HasPrefix(handler, "List") {
-			return "ListUserResponse"
-		}
 		if method == "POST" {
 			return "CreateUserResponse"
 		}

@@ -1,6 +1,8 @@
 package handler
 
 import (
+	"errors"
+	"log/slog"
 	"strconv"
 
 	"ares-layout/api"
@@ -25,7 +27,8 @@ func (h *UserHandler) Create(ctx *ares.Context) error {
 
 	id, err := h.uc.Create(ctx.Request.Context(), req.Name, req.Email)
 	if err != nil {
-		return api.InternalError(ctx, err.Error())
+		slog.Error("create user failed", "err", err)
+		return api.InternalError(ctx, "internal server error")
 	}
 
 	return api.OK(ctx, &api.CreateUserResponse{ID: id})
@@ -38,11 +41,12 @@ func (h *UserHandler) Get(ctx *ares.Context) error {
 	}
 
 	user, err := h.uc.Get(ctx.Request.Context(), id)
-	if err == biz.ErrUserNotFound {
+	if errors.Is(err, biz.ErrUserNotFound) {
 		return api.NotFound(ctx, "user not found")
 	}
 	if err != nil {
-		return api.InternalError(ctx, err.Error())
+		slog.Error("get user failed", "id", id, "err", err)
+		return api.InternalError(ctx, "internal server error")
 	}
 
 	return api.OK(ctx, &api.UserResponse{
@@ -56,10 +60,16 @@ func (h *UserHandler) List(ctx *ares.Context) error {
 	page := ctx.QueryInt("page", 0)
 	size := ctx.QueryInt("size", 0)
 
+	// require both params or neither
+	if (page > 0) != (size > 0) {
+		return api.BadRequest(ctx, "page and size must be provided together")
+	}
+
 	if page > 0 && size > 0 {
 		result, err := h.uc.ListWithPage(ctx.Request.Context(), page, size)
 		if err != nil {
-			return api.InternalError(ctx, err.Error())
+			slog.Error("list users with page failed", "page", page, "size", size, "err", err)
+			return api.InternalError(ctx, "internal server error")
 		}
 
 		list := make([]*api.UserResponse, len(result.List))
@@ -75,7 +85,8 @@ func (h *UserHandler) List(ctx *ares.Context) error {
 
 	users, err := h.uc.List(ctx.Request.Context())
 	if err != nil {
-		return api.InternalError(ctx, err.Error())
+		slog.Error("list users failed", "err", err)
+		return api.InternalError(ctx, "internal server error")
 	}
 
 	list := make([]*api.UserResponse, len(users))
@@ -98,7 +109,8 @@ func (h *UserHandler) Update(ctx *ares.Context) error {
 	}
 
 	if err := h.uc.Update(ctx.Request.Context(), id, req.Name, req.Email); err != nil {
-		return api.InternalError(ctx, err.Error())
+		slog.Error("update user failed", "id", id, "err", err)
+		return api.InternalError(ctx, "internal server error")
 	}
 
 	return api.OK(ctx, &api.MessageResponse{Message: "updated"})
@@ -111,7 +123,8 @@ func (h *UserHandler) Delete(ctx *ares.Context) error {
 	}
 
 	if err := h.uc.Delete(ctx.Request.Context(), id); err != nil {
-		return api.InternalError(ctx, err.Error())
+		slog.Error("delete user failed", "id", id, "err", err)
+		return api.InternalError(ctx, "internal server error")
 	}
 
 	return api.OK(ctx, &api.MessageResponse{Message: "deleted"})

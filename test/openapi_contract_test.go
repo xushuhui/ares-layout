@@ -3,22 +3,36 @@ package test
 import (
 	"os"
 	"strings"
+	"sync"
 	"testing"
 
 	"gopkg.in/yaml.v3"
 )
 
-func TestOpenAPIRefsExist(t *testing.T) {
-	const outputFile = "../openapi.yaml"
-	err := GenerateOpenAPI("../internal/server", "../api", outputFile)
-	if err != nil {
-		t.Fatalf("generate openapi failed: %v", err)
-	}
+var (
+	cachedSpec    OpenAPI
+	cachedSpecErr error
+	specOnce      sync.Once
+)
 
-	spec, err := loadOpenAPISpec(outputFile)
-	if err != nil {
-		t.Fatalf("load openapi failed: %v", err)
+func getTestSpec(t *testing.T) OpenAPI {
+	t.Helper()
+	specOnce.Do(func() {
+		const outputFile = "../openapi.yaml"
+		if err := GenerateOpenAPI("../internal/server", "../api", outputFile); err != nil {
+			cachedSpecErr = err
+			return
+		}
+		cachedSpec, cachedSpecErr = loadOpenAPISpec(outputFile)
+	})
+	if cachedSpecErr != nil {
+		t.Fatalf("setup spec: %v", cachedSpecErr)
 	}
+	return cachedSpec
+}
+
+func TestOpenAPIRefsExist(t *testing.T) {
+	spec := getTestSpec(t)
 
 	missingRefs := make([]string, 0)
 	for path, item := range spec.Paths {
@@ -34,22 +48,41 @@ func TestOpenAPIRefsExist(t *testing.T) {
 }
 
 func TestOpenAPIPathsUseAPIPrefix(t *testing.T) {
-	const outputFile = "../openapi.yaml"
-	err := GenerateOpenAPI("../internal/server", "../api", outputFile)
-	if err != nil {
-		t.Fatalf("generate openapi failed: %v", err)
-	}
-
-	spec, err := loadOpenAPISpec(outputFile)
-	if err != nil {
-		t.Fatalf("load openapi failed: %v", err)
-	}
+	spec := getTestSpec(t)
 
 	for path := range spec.Paths {
 		if !strings.HasPrefix(path, "/api/") {
 			t.Fatalf("path %q should start with /api/", path)
 		}
 	}
+}
+
+func TestOpenAPIPathParamForIDRoutes(t *testing.T) {
+	spec := getTestSpec(t)
+
+	pathItem, ok := spec.Paths["/api/users/{id}"]
+	if !ok {
+		t.Fatalf("missing path /api/users/{id}")
+	}
+
+	assertHasIDPathParam(t, "GET /api/users/{id}", pathItem.Get)
+	assertHasIDPathParam(t, "PUT /api/users/{id}", pathItem.Put)
+	assertHasIDPathParam(t, "DELETE /api/users/{id}", pathItem.Delete)
+}
+
+func assertHasIDPathParam(t *testing.T, opName string, op *Operation) {
+	t.Helper()
+	if op == nil {
+		t.Fatalf("%s operation should exist", opName)
+	}
+
+	for _, parameter := range op.Parameters {
+		if parameter.Name == "id" && parameter.In == "path" && parameter.Required {
+			return
+		}
+	}
+
+	t.Fatalf("%s should include required path parameter id", opName)
 }
 
 func appendMissingSchemaRefs(missingRefs []string, spec OpenAPI, path, method string, op *Operation) []string {

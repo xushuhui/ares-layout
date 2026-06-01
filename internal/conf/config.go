@@ -8,7 +8,7 @@ import (
 )
 
 type Bootstrap struct {
-	Server   Server         `yaml:"server"`
+	Server   Server   `yaml:"server"`
 	Database Database `yaml:"database"`
 	Redis    Redis    `yaml:"redis"`
 }

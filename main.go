@@ -1,20 +1,27 @@
 package main
 
 import (
+	"log"
+
 	"ares-layout/internal/biz"
 	"ares-layout/internal/conf"
 	"ares-layout/internal/data"
 	"ares-layout/internal/handler"
 	"ares-layout/internal/server"
-	"log"
 )
 
 func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run() error {
 	cfg := conf.LoadBootstrap()
 
 	d, cleanup, err := data.NewData(cfg)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	defer cleanup()
 
@@ -24,5 +31,5 @@ func main() {
 	userHandler := handler.NewUserHandler(userUsecase)
 
 	app := server.NewHTTPServer(userHandler)
-	app.Run(cfg.Server.Port)
+	return app.Run(cfg.Server.Port)
 }
