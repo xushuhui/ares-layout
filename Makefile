@@ -1,7 +1,7 @@
 .PHONY: openapi
 
 openapi:
-	@go test -v -run TestGenerateOpenAPI ./test
+	@aresctl openapi
 
 .PHONY: lint
 lint:

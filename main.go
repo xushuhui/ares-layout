@@ -1,7 +1,8 @@
 package main
 
 import (
-	"log"
+	"log/slog"
+	"os"
 
 	"ares-layout/internal/biz"
 	"ares-layout/internal/conf"
@@ -12,12 +13,16 @@ import (
 
 func main() {
 	if err := run(); err != nil {
-		log.Fatal(err)
+		slog.Error("application failed", "err", err)
+		os.Exit(1)
 	}
 }
 
 func run() error {
-	cfg := conf.LoadBootstrap()
+	cfg, err := conf.LoadBootstrap()
+	if err != nil {
+		return err
+	}
 
 	d, cleanup, err := data.NewData(cfg)
 	if err != nil {

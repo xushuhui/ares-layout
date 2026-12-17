@@ -1,42 +1,41 @@
 package conf
 
 import (
-	"log"
+	"encoding/json"
+	"fmt"
 	"os"
-
-	"gopkg.in/yaml.v3"
 )
 
 type Bootstrap struct {
-	Server   Server   `yaml:"server"`
-	Database Database `yaml:"database"`
-	Redis    Redis    `yaml:"redis"`
+	Server   Server   `json:"server"`
+	Database Database `json:"database"`
+	Redis    Redis    `json:"redis"`
 }
 
 type Server struct {
-	Port string `yaml:"port"`
+	Port string `json:"port"`
 }
 
 type Database struct {
-	DSN string `yaml:"dsn"`
+	DSN string `json:"dsn"`
 }
 
 type Redis struct {
-	Addr     string `yaml:"addr"`
-	Password string `yaml:"password"`
-	DB       int    `yaml:"db"`
+	Addr     string `json:"addr"`
+	Password string `json:"password"`
+	DB       int    `json:"db"`
 }
 
-func LoadBootstrap() *Bootstrap {
-	data, err := os.ReadFile("config/config.yaml")
+func LoadBootstrap() (*Bootstrap, error) {
+	data, err := os.ReadFile("config/config.json")
 	if err != nil {
-		log.Fatalf("failed to read config file: %v", err)
+		return nil, fmt.Errorf("read config file: %w", err)
 	}
 
 	var cfg Bootstrap
-	if err := yaml.Unmarshal(data, &cfg); err != nil {
-		log.Fatalf("failed to parse config file: %v", err)
+	if err := json.Unmarshal(data, &cfg); err != nil {
+		return nil, fmt.Errorf("parse config file: %w", err)
 	}
 
-	return &cfg
+	return &cfg, nil
 }
