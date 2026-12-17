@@ -9,7 +9,6 @@ import (
 type Bootstrap struct {
 	Server   Server   `json:"server"`
 	Database Database `json:"database"`
-	Redis    Redis    `json:"redis"`
 }
 
 type Server struct {
@@ -18,12 +17,6 @@ type Server struct {
 
 type Database struct {
 	DSN string `json:"dsn"`
-}
-
-type Redis struct {
-	Addr     string `json:"addr"`
-	Password string `json:"password"`
-	DB       int    `json:"db"`
 }
 
 func LoadBootstrap() (*Bootstrap, error) {

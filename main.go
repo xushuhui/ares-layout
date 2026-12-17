@@ -31,7 +31,7 @@ func run() error {
 	defer cleanup()
 
 	queries := data.NewQueries(d)
-	userRepo := data.NewUserRepo(queries, d.Redis)
+	userRepo := data.NewUserRepo(queries)
 	userUsecase := biz.NewUserUsecase(userRepo)
 	userHandler := handler.NewUserHandler(userUsecase)
 

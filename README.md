@@ -4,17 +4,16 @@
 
 > A production-ready application template demonstrating best practices for building RESTful APIs with the Ares framework.
 
-Ares Layout is a complete user management API built with [Ares](https://github.com/xushuhui/ares) framework, following clean architecture principles with layered design, MySQL database, and Redis caching.
+Ares Layout is a complete user management API built with [Ares](https://github.com/xushuhui/ares) framework, following clean architecture principles with layered design, MySQL database.
 
 ## 🌟 Features
 
 - ✅ **Clean Architecture** - Go-kratos inspired layered design
 - ✅ **Type-Safe SQL** - Using sqlc for compile-time safe database queries
-- ✅ **Redis Caching** - Integrated caching layer for performance
 - ✅ **RESTful API** - Well-designed REST API with proper HTTP semantics
 - ✅ **OpenAPI/Swagger** - Auto-generated API documentation
 - ✅ **Configuration Management** - Environment-based configuration
-- ✅ **Docker Support** - Containerized MySQL and Redis
+- ✅ **Docker Support** - Containerized MySQL
 - ✅ **Production Ready** - Error handling, logging, and monitoring hooks
 
 ## 📋 Table of Contents
@@ -36,9 +35,8 @@ Ares Layout demonstrates how to structure a production-ready Ares application wi
 
 - **Layered Architecture** - Separation of concerns with clear boundaries
 - **Database Integration** - MySQL with type-safe SQL code generation
-- **Caching Layer** - Redis for performance optimization
 - **API Documentation** - OpenAPI specification generation
-- **Configuration** - Flexible YAML-based configuration
+- **Configuration** - Flexible JSON-based configuration
 
 ## 🏗️ Architecture
 
@@ -56,7 +54,7 @@ The project follows the [go-kratos](https://github.com/go-kratos/kratos) layered
 ├─────────────────────────────────────────┤
 │           Data Layer (Data)              │  Data access & caching
 ├─────────────────────────────────────────┤
-│    Infrastructure (MySQL, Redis)         │  External services
+│    Infrastructure (MySQL       )         │  External services
 └─────────────────────────────────────────┘
 ```
 
@@ -81,7 +79,6 @@ The project follows the [go-kratos](https://github.com/go-kratos/kratos) layered
 
 #### 4. **Data Layer** (`internal/data/`)
 - Database operations
-- Cache management
 - External service integration
 - Data mapping and transformation
 
@@ -94,9 +91,9 @@ ares-layout/
 ├── go.sum                     # Dependency checksums
 ├── sqlc.yaml                  # sqlc configuration
 ├── Makefile                   # Build automation
-├── openapi.yaml               # OpenAPI specification (generated)
+├── openapi.json               # OpenAPI specification (generated)
 ├── config/                    # Configuration files
-│   └── config.yaml            # Application configuration
+│   └── config.json            # Application configuration
 ├── sql/                       # Database schema and queries
 │   ├── schema.sql             # Database schema
 │   └── queries/               # SQL query definitions
@@ -112,15 +109,12 @@ ares-layout/
 │   │   └── user.go            # User business logic
 │   └── data/                  # Data access layer
 │       ├── data.go            # Data layer initialization
-│       ├── redis.go           # Redis wrapper
 │       ├── user.go            # User repository
 │       └── model/             # sqlc generated code
 │           ├── models.go      # Database models
 │           ├── db.go          # Database interface
 │           └── users.sql.go   # Generated SQL code
 ├── test/                      # Test files
-│   ├── openapi.go             # OpenAPI test helper
-│   └── openapi_test.go        # API validation tests
 └── deploy/                    # Deployment files
     └── docker-compose.yml     # Development dependencies
 ```
@@ -131,7 +125,6 @@ ares-layout/
 
 - Go 1.21 or higher
 - MySQL 8.0+
-- Redis 7.0+
 - Docker (optional, for containerized dependencies)
 
 ### Installation
@@ -149,30 +142,21 @@ go mod download
 
 3. **Start development environment**
 ```bash
-# Start MySQL and Redis using Docker
+# Start MySQL using Docker
 docker-compose -f deploy/docker-compose.yml up -d
 
 # Or start them manually
 mysql -u root -p < sql/schema.sql
-redis-server
 ```
 
 4. **Configure the application**
 
-Edit `config/config.yaml`:
-```yaml
-server:
-  port: ":8080"
-  read_timeout: 15s
-  write_timeout: 15s
-
-database:
-  dsn: "root:password@tcp(localhost:3306)/ares_db?parseTime=true"
-
-redis:
-  addr: "localhost:6379"
-  password: ""
-  db: 0
+Edit `config/config.json`:
+```json
+{
+  "server": {"port": ":8080"},
+  "database": {"dsn": "user:password@tcp(localhost:3306)/ares_db?parseTime=true"}
+}
 ```
 
 5. **Run the application**
@@ -284,7 +268,7 @@ Generate and view the OpenAPI specification:
 make openapi
 ```
 
-This generates `openapi.yaml` which can be viewed with:
+This generates `openapi.json` which can be viewed with:
 - [Swagger Editor](https://editor.swagger.io/)
 - [Swagger UI](https://petstore.swagger.io/)
 - VS Code OpenAPI extension
@@ -340,30 +324,13 @@ app.POST("/api/users", userHandler.Create)
 
 ### Configuration
 
-The application uses YAML-based configuration:
+The application uses JSON-based configuration:
 
-```yaml
-server:
-  port: ":8080"
-  read_timeout: 15s
-  write_timeout: 15s
-  idle_timeout: 60s
-
-database:
-  dsn: "user:password@tcp(localhost:3306)/database?parseTime=true"
-  max_open_conns: 100
-  max_idle_conns: 10
-  conn_max_lifetime: 3600s
-
-redis:
-  addr: "localhost:6379"
-  password: ""
-  db: 0
-  pool_size: 10
-
-log:
-  level: "info"
-  format: "json"
+```json
+{
+  "server": {"port": ":8080"},
+  "database": {"dsn": "user:password@tcp(localhost:3306)/ares_db?parseTime=true"}
+}
 ```
 
 ### Available Commands
@@ -398,13 +365,6 @@ go test ./... -cover
 
 # Run tests with verbose output
 go test ./... -v
-```
-
-### API Validation Tests
-
-```bash
-# Run OpenAPI validation tests
-go test ./test/... -v
 ```
 
 ## 🚢 Deployment
@@ -515,7 +475,7 @@ func (r *UserRepo) CreateWithProfile(ctx context.Context, user *User, profile *P
 }
 ```
 
-### 5. Caching Strategy
+### 5. Optional caching example (disabled by default)
 
 ```go
 // Cache-aside pattern
@@ -563,7 +523,7 @@ go install github.com/xushuhui/aresctl@latest
 aresctl openapi
 
 # View the generated specification
-cat openapi.yaml
+cat openapi.json
 ```
 
 ## 📝 License
@@ -578,7 +538,7 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 
 1. **Start Simple** - Begin with basic CRUD, then add complexity
 2. **Test Early** - Write tests as you develop
-3. **Monitor Performance** - Use Redis caching wisely
+3. **Monitor Performance** - Index hot queries and add caching only when needed
 4. **Secure Your API** - Add authentication and authorization
 5. **Document Changes** - Keep OpenAPI spec updated
 

@@ -4,10 +4,5 @@
   },
   "database": {
     "dsn": "root:password@tcp(localhost:3306)/ares_db?parseTime=true"
-  },
-  "redis": {
-    "addr": "localhost:6379",
-    "password": "",
-    "db": 0
   }
 }

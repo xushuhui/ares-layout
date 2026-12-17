@@ -34,9 +34,9 @@ func (h *UserHandler) Create(ctx *ares.Context) error {
 }
 
 func (h *UserHandler) Get(ctx *ares.Context) error {
-	id, err := strconv.ParseInt(ctx.Param("id"), 10, 64)
+	id, err := userID(ctx)
 	if err != nil {
-		return aresErrors.BadRequest("invalid id")
+		return err
 	}
 
 	user, err := h.uc.Get(ctx.Request.Context(), id)
@@ -94,9 +94,9 @@ func (h *UserHandler) List(ctx *ares.Context) error {
 }
 
 func (h *UserHandler) Update(ctx *ares.Context) error {
-	id, err := strconv.ParseInt(ctx.Param("id"), 10, 64)
+	id, err := userID(ctx)
 	if err != nil {
-		return aresErrors.BadRequest("invalid id")
+		return err
 	}
 
 	var req api.UpdateUserRequest
@@ -112,9 +112,9 @@ func (h *UserHandler) Update(ctx *ares.Context) error {
 }
 
 func (h *UserHandler) Delete(ctx *ares.Context) error {
-	id, err := strconv.ParseInt(ctx.Param("id"), 10, 64)
+	id, err := userID(ctx)
 	if err != nil {
-		return aresErrors.BadRequest("invalid id")
+		return err
 	}
 
 	if err := h.uc.Delete(ctx.Request.Context(), id); err != nil {
@@ -122,4 +122,12 @@ func (h *UserHandler) Delete(ctx *ares.Context) error {
 	}
 
 	return api.OK(ctx, &api.MessageResponse{Message: "deleted"})
+}
+
+func userID(ctx *ares.Context) (int64, error) {
+	id, err := strconv.ParseInt(ctx.Param("id"), 10, 64)
+	if err != nil {
+		return 0, aresErrors.BadRequest("invalid id")
+	}
+	return id, nil
 }

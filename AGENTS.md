@@ -4,7 +4,7 @@ This file provides guidance to Codex (Codex.ai/code) when working with code in t
 
 ## Project Overview
 
-Ares Layout is a production-ready Go application template built with the [Ares framework](https://github.com/xushuhui/ares), demonstrating clean architecture principles for building RESTful APIs. It implements a user management system with MySQL database and Redis caching.
+Ares Layout is a production-ready Go application template built with the [Ares framework](https://github.com/xushuhui/ares), demonstrating clean architecture principles for building RESTful APIs. It implements a user management system with MySQL database.
 
 ## Architecture
 
@@ -26,14 +26,14 @@ The project follows a **4-layer architecture** inspired by [go-kratos](https://g
 The application uses **manual dependency injection** in `main.go`:
 
 ```go
-// 1. Initialize data layer with database and Redis
+// 1. Initialize data layer with database
 d, cleanup, err := data.NewData(cfg)
 
 // 2. Create sqlc queries wrapper
 queries := data.NewQueries(d)
 
 // 3. Create repository (implements biz.UserRepo interface)
-userRepo := data.NewUserRepo(queries, d.Redis)
+userRepo := data.NewUserRepo(queries)
 
 // 4. Create use case with repository
 userUsecase := biz.NewUserUsecase(userRepo)
@@ -76,7 +76,7 @@ make openapi
 # Regenerate sqlc code after schema/query changes
 sqlc generate
 
-# Start development dependencies (MySQL + Redis)
+# Start development dependencies (MySQL)
 docker-compose -f deploy/docker-compose.yml up -d
 
 # Build for production
@@ -85,12 +85,11 @@ go build -ldflags="-s -w" -o bin/ares-layout main.go
 
 ## Configuration
 
-Configuration is loaded from `config/config.yaml` via `conf.LoadBootstrap()`. The config structure is defined in `internal/conf/config.go`.
+Configuration is loaded from `config/config.json` via `conf.LoadBootstrap()`. The config structure is defined in `internal/conf/config.go`.
 
 Key configuration sections:
 - `server.port` - HTTP server port
 - `database.dsn` - MySQL connection string (format: `user:password@tcp(host:port)/database?parseTime=true`)
-- `redis.addr` - Redis server address
 
 ## Adding New Features
 
@@ -120,11 +119,10 @@ In `internal/data/`, implement the repository interface:
 ```go
 type featureRepo struct {
     queries *model.Queries
-    redis   *redis.Client
 }
 
-func NewFeatureRepo(queries *model.Queries, rdb *redis.Client) biz.FeatureRepo {
-    return &featureRepo{queries: queries, redis: rdb}
+func NewFeatureRepo(queries *model.Queries) biz.FeatureRepo {
+    return &featureRepo{queries: queries}
 }
 ```
 
@@ -160,30 +158,14 @@ api.GET("/features/{id}", featureHandler.Get)
 Add dependency injection in `main.go`:
 
 ```go
-featureRepo := data.NewFeatureRepo(queries, d.Redis)
+featureRepo := data.NewFeatureRepo(queries)
 featureUsecase := biz.NewFeatureUsecase(featureRepo)
 featureHandler := handler.NewFeatureHandler(featureUsecase)
 ```
 
-## Caching Strategy
-
-The data layer implements a **cache-aside pattern** with Redis:
-
-1. Check Redis cache first
-2. On cache miss, query database
-3. Store result in cache with TTL (typically 5 minutes)
-4. Invalidate cache on updates/deletes
-
-Example from `internal/data/user.go:40-62`.
-
 ## OpenAPI Generation
 
-The project includes a custom OpenAPI generator in `test/openapi.go`:
-
-- Parses route definitions from `internal/server/` directory
-- Parses request/response schemas from `api/` directory
-- Generates `openapi.yaml` specification
-- Run via `make openapi` or `go test -v -run TestGenerateOpenAPI ./test`
+Run `make openapi` with aresctl on PATH to generate `openapi.json` from the server routes and API types.
 
 When adding new endpoints:
 1. Define request/response structs in `api/` with JSON tags
@@ -193,7 +175,6 @@ When adding new endpoints:
 ## Testing
 
 - Unit tests should be placed alongside the code they test
-- API validation tests are in `test/openapi_test.go`
 - Use `go test ./...` to run all tests
 
 ## Error Handling
