@@ -545,3 +545,7 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 ---
 
 **Built with ❤️ using [Ares](https://github.com/xushuhui/ares) framework**
+
+## Additional servers
+
+The template starts HTTP with `ares.NewApp(httpServer).Run()`. Register jobs and consumers before startup, then pass their servers to `ares.NewApp(httpServer, cronServer, kafkaServer).Run()`. Only add the modules you use. See the [runnable example](https://github.com/xushuhui/ares-contrib/tree/master/examples/servers).

@@ -545,3 +545,7 @@ MIT 许可证 - 详见 [LICENSE](LICENSE) 文件。
 ---
 
 **使用 [Ares](https://github.com/xushuhui/ares) 框架构建 ❤️**
+
+## 扩展服务
+
+模板默认通过 `ares.NewApp(httpServer).Run()` 启动 HTTP。启动前注册定时任务和消费者，再用 `ares.NewApp(httpServer, cronServer, kafkaServer).Run()` 统一启动。按需引入对应模块，见[可运行示例](https://github.com/xushuhui/ares-contrib/tree/master/examples/servers)。

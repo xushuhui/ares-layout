@@ -9,6 +9,8 @@ import (
 	"ares-layout/internal/data"
 	"ares-layout/internal/handler"
 	"ares-layout/internal/server"
+
+	"github.com/xushuhui/ares"
 )
 
 func main() {
@@ -35,6 +37,7 @@ func run() error {
 	userUsecase := biz.NewUserUsecase(userRepo)
 	userHandler := handler.NewUserHandler(userUsecase)
 
-	app := server.NewHTTPServer(userHandler)
-	return app.Run(cfg.Server.Port)
+	router := server.NewHTTPServer(userHandler)
+	httpServer := ares.NewHTTPServer(cfg.Server.Port, router, router.Logger())
+	return ares.NewApp(httpServer).Run()
 }
