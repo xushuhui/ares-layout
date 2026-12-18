@@ -123,7 +123,7 @@ ares-layout/
 
 ### Prerequisites
 
-- Go 1.21 or higher
+- Go 1.27.0 or higher
 - MySQL 8.0+
 - Docker (optional, for containerized dependencies)
 
@@ -384,7 +384,7 @@ go build -ldflags="-s -w" -o bin/ares-layout main.go
 Create a `Dockerfile`:
 
 ```dockerfile
-FROM golang:1.21-alpine AS builder
+FROM golang:1.27.0-alpine AS builder
 WORKDIR /app
 COPY go.mod go.sum ./
 RUN go mod download
